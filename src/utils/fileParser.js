@@ -1,13 +1,26 @@
 import * as XLSX from 'xlsx';
 import Papa from 'papaparse';
 
-// Validation rules
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_ROWS = 2000;
+
+function stripUnsafeKeys(row) {
+  if (!row || typeof row !== 'object') return {};
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+// Validation rules (supports Hebrew & Latin characters)
 const validationRules = {
   name: {
     required: true,
     minLength: 2,
-    pattern: /^[a-zA-Z\s-']+$/,
-    message: 'Name must contain only letters, spaces, hyphens, and apostrophes'
+    pattern: /^[a-zA-Z\u0590-\u05FF\s\-'׳״]+$/,
+    message: 'Name must contain only Hebrew/Latin letters, spaces, hyphens, and apostrophes'
   },
   employeeId: {
     required: true,
@@ -76,14 +89,26 @@ const validateRow = (row, rowIndex) => {
 // Parse Excel file
 export const parseExcelFile = async (file) => {
   return new Promise((resolve, reject) => {
+    if (!file || file.size <= 0 || file.size > MAX_IMPORT_BYTES) {
+      reject(new Error('File size must be between 1 byte and 5 MB'));
+      return;
+    }
     const reader = new FileReader();
     
     reader.onload = (e) => {
       try {
         const data = new Uint8Array(e.target.result);
+        const isZip = data.length >= 4 && data[0] === 0x50 && data[1] === 0x4b && data[2] === 0x03 && data[3] === 0x04;
+        const isCfb = data.length >= 4 && data[0] === 0xd0 && data[1] === 0xcf && data[2] === 0x11 && data[3] === 0xe0;
+        if (!isZip && !isCfb) {
+          throw new Error('Invalid Excel file signature');
+        }
         const workbook = XLSX.read(data, { type: 'array' });
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+        if (jsonData.length > MAX_IMPORT_ROWS) {
+          throw new Error(`Maximum ${MAX_IMPORT_ROWS} rows per import`);
+        }
         
         // Transform and validate data
         const { transformedData, validationErrors } = processData(jsonData);
@@ -102,10 +127,18 @@ export const parseExcelFile = async (file) => {
 // Parse CSV file
 export const parseCSVFile = async (file) => {
   return new Promise((resolve, reject) => {
+    if (!file || file.size <= 0 || file.size > MAX_IMPORT_BYTES) {
+      reject(new Error('File size must be between 1 byte and 5 MB'));
+      return;
+    }
     Papa.parse(file, {
       header: true,
+      skipEmptyLines: true,
       complete: (results) => {
         try {
+          if (results.data.length > MAX_IMPORT_ROWS) {
+            throw new Error(`Maximum ${MAX_IMPORT_ROWS} rows per import`);
+          }
           const { transformedData, validationErrors } = processData(results.data);
           resolve({ data: transformedData, errors: validationErrors });
         } catch (error) {
@@ -119,15 +152,18 @@ export const parseCSVFile = async (file) => {
 
 // Process and validate data
 const processData = (jsonData) => {
-  const transformedData = jsonData.map(row => ({
-    name: row.Name || row.name || '',
-    employeeId: (row['Employee ID'] || row.EmployeeID || row.employeeId || '').toString(),
-    email: row.Email || row.email || '',
-    phone: row.Phone || row.phone || '',
-    department: row.Department || row.department || '',
-    role: row.Role || row.role || '',
-    skills: (row.Skills || row.skills || '').split(',').map(s => s.trim()).filter(Boolean)
-  }));
+  const transformedData = jsonData.map((raw) => {
+    const row = stripUnsafeKeys(raw);
+    return {
+      name: String(row.Name || row.name || '').replace(/^[=+\-@\t\r]+/, ''),
+      employeeId: (row['Employee ID'] || row.EmployeeID || row.employeeId || '').toString().replace(/^[=+\-@\t\r]+/, ''),
+      email: String(row.Email || row.email || '').replace(/^[=+\-@\t\r]+/, ''),
+      phone: String(row.Phone || row.phone || '').replace(/^[=+\-@\t\r]+/, ''),
+      department: String(row.Department || row.department || '').replace(/^[=+\-@\t\r]+/, ''),
+      role: String(row.Role || row.role || '').replace(/^[=+\-@\t\r]+/, ''),
+      skills: String(row.Skills || row.skills || '').split(',').map(s => s.trim()).filter(Boolean)
+    };
+  });
 
   const validationErrors = [];
   transformedData.forEach((row, index) => {

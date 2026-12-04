@@ -1,44 +1,53 @@
 import React, { useState } from 'react';
 import { Upload, Download, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { parseCSVFile, parseExcelFile } from '../../utils/fileParser';
+import { exportToExcel } from '../../utils/excelUtils';
 import EmployeeModal from './EmployeeModal';
+import ImportPreviewModal from './ImportPreviewModal';
 
 function EmployeeList() {
   const { employees, addEmployee, updateEmployee, deleteEmployee } = useApp();
   const [showModal, setShowModal] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [importError, setImportError] = useState('');
+  const [previewData, setPreviewData] = useState([]);
+  const [validationErrors, setValidationErrors] = useState([]);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
 
-  // Handle file import
+  // Handle file import safely with size/signature/row checks
   const handleFileUpload = async (event) => {
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
     if (!file) return;
-  
+
     try {
       setLoading(true);
+      setImportError('');
       let result;
-      
-      if (file.name.endsWith('.csv')) {
+
+      if (file.name.toLowerCase().endsWith('.csv')) {
         result = await parseCSVFile(file);
       } else {
         result = await parseExcelFile(file);
       }
-  
+
       setPreviewData(result.data);
       setValidationErrors(result.errors);
       setShowPreviewModal(true);
     } catch (error) {
-      alert('Error importing file: ' + error.message);
+      setImportError('Error importing file: ' + (error?.message || 'Invalid format'));
     } finally {
       setLoading(false);
-      event.target.value = null;
+      event.target.value = '';
     }
   };
-  
+
   const handleImportConfirm = (validData) => {
     validData.forEach(emp => addEmployee(emp));
     setShowPreviewModal(false);
-    setPreviewData(null);
+    setPreviewData([]);
     setValidationErrors([]);
   };
 
@@ -56,23 +65,25 @@ function EmployeeList() {
         <div className="relative w-full sm:w-96">
           <input
             type="text"
+            aria-label="Search employees"
             placeholder="Search employees..."
             className="w-full pl-10 pr-4 py-2 border rounded-lg"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          <Search className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
+          <Search className="absolute left-3 top-2.5 h-5 w-5 text-gray-500" aria-hidden="true" />
         </div>
 
         {/* Action Buttons */}
         <div className="flex gap-2">
           {/* Add Employee Button */}
           <button
+            type="button"
             onClick={() => {
               setSelectedEmployee(null);
               setShowModal(true);
             }}
-            className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+            className="px-4 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-800"
           >
             Add Employee
           </button>
@@ -84,29 +95,35 @@ function EmployeeList() {
               id="file-upload"
               accept=".xlsx,.xls,.csv"
               onChange={handleFileUpload}
+              disabled={loading}
               className="hidden"
             />
             <label
               htmlFor="file-upload"
-              className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 cursor-pointer flex items-center"
+              className="px-4 py-2 bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 cursor-pointer flex items-center gap-2"
             >
-              <Upload className="w-4 h-4 mr-2" />
-              Import
+              <Upload className="w-4 h-4" aria-hidden="true" />
+              <span>{loading ? 'Importing...' : 'Import'}</span>
             </label>
           </div>
 
           {/* Export Button */}
           <button
-            onClick={() => {
-              // Add export functionality here
-            }}
-            className="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 flex items-center"
+            type="button"
+            onClick={() => exportToExcel(filteredEmployees)}
+            className="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-800 flex items-center gap-2"
           >
-            <Download className="w-4 h-4 mr-2" />
-            Export
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>Export</span>
           </button>
         </div>
       </div>
+
+      {importError && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-800">
+          {importError}
+        </div>
+      )}
 
       {/* Employees Table */}
       <div className="overflow-x-auto">
@@ -197,6 +214,18 @@ function EmployeeList() {
           }
           setShowModal(false);
         }}
+      />
+
+      <ImportPreviewModal
+        isOpen={showPreviewModal}
+        onClose={() => {
+          setShowPreviewModal(false);
+          setPreviewData([]);
+          setValidationErrors([]);
+        }}
+        data={previewData}
+        validationErrors={validationErrors}
+        onConfirm={handleImportConfirm}
       />
     </div>
   );

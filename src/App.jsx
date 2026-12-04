@@ -13,22 +13,24 @@ import ReportScheduler from './pages/Reports/ReportScheduler';
 
 function App() {
   return (
-    <AppProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<RootLayout />}>
-            <Route index element={<Schedule />} />
-            <Route path="employees" element={<Employees />} />
-            <Route path="reports" element={<Reports />}>
-              <Route index element={<ReportDashboard />} />
-              <Route path="settings" element={<ReportConfiguration />} />
-              <Route path="scheduler" element={<ReportScheduler />} />
+    <ErrorBoundary>
+      <AppProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<RootLayout />}>
+              <Route index element={<Schedule />} />
+              <Route path="employees" element={<Employees />} />
+              <Route path="reports" element={<Reports />}>
+                <Route index element={<ReportDashboard />} />
+                <Route path="settings" element={<ReportConfiguration />} />
+                <Route path="scheduler" element={<ReportScheduler />} />
+              </Route>
+              <Route path="settings" element={<Settings />} />
             </Route>
-            <Route path="settings" element={<Settings />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </AppProvider>
+          </Routes>
+        </BrowserRouter>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }
 

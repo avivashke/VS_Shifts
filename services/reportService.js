@@ -3,7 +3,9 @@ import axios from 'axios';
 
 export class ReportService {
   constructor() {
-    this.base_url = 'http://localhost:3000/api'; // Adjust based on your backend URL
+    this.base_url =
+      (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
+      '/api';
   }
 
   // Fetch attendance data

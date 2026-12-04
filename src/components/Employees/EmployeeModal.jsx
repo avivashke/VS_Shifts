@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
   const [formData, setFormData] = useState({
@@ -13,6 +13,36 @@ function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
     status: employee?.status || 'active'
   });
 
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    setFormData({
+      name: employee?.name || '',
+      employeeId: employee?.employeeId || '',
+      role: employee?.role || '',
+      email: employee?.email || '',
+      phone: employee?.phone || '',
+      department: employee?.department || '',
+      skills: employee?.skills || [],
+      startDate: employee?.startDate || '',
+      status: employee?.status || 'active'
+    });
+  }, [employee, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.activeElement;
+    dialogRef.current?.querySelector('input, button')?.focus?.();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      prev?.focus?.();
+    };
+  }, [isOpen, onClose]);
+
   const departments = ['Sales', 'Support', 'Technical', 'Administrative'];
   const roles = ['Agent', 'Team Lead', 'Supervisor', 'Manager'];
   const skills = ['Phone', 'Chat', 'Email', 'Technical Support', 'Sales'];
@@ -26,13 +56,20 @@ function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={onClose}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vss-emp-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+      >
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold">
+          <h2 id="vss-emp-modal-title" className="text-xl font-bold">
             {employee ? 'Edit Agent' : 'Add New Agent'}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+          <button type="button" aria-label="Close modal" onClick={onClose} className="text-gray-600 hover:text-gray-900 px-2 py-1">
             ×
           </button>
         </div>
@@ -41,8 +78,9 @@ function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
           {/* Basic Information */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Name *</label>
+              <label htmlFor="emp-name" className="block text-sm font-medium mb-1">Name *</label>
               <input
+                id="emp-name"
                 type="text"
                 className="w-full border rounded p-2"
                 value={formData.name}
@@ -51,8 +89,9 @@ function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Employee ID *</label>
+              <label htmlFor="emp-id" className="block text-sm font-medium mb-1">Employee ID *</label>
               <input
+                id="emp-id"
                 type="text"
                 className="w-full border rounded p-2"
                 value={formData.employeeId}
@@ -65,8 +104,9 @@ function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
           {/* Role and Department */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Role *</label>
+              <label htmlFor="emp-role" className="block text-sm font-medium mb-1">Role *</label>
               <select
+                id="emp-role"
                 className="w-full border rounded p-2"
                 value={formData.role}
                 onChange={(e) => setFormData({...formData, role: e.target.value})}
@@ -79,8 +119,9 @@ function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Department *</label>
+              <label htmlFor="emp-dept" className="block text-sm font-medium mb-1">Department *</label>
               <select
+                id="emp-dept"
                 className="w-full border rounded p-2"
                 value={formData.department}
                 onChange={(e) => setFormData({...formData, department: e.target.value})}
@@ -163,6 +204,10 @@ function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
             </div>
           </div>
 
+          <p className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700" dir="rtl">
+            הודעת פרטיות עובדים (סעיף 11, תיקון 13): פרטי העובד נשמרים אך ורק לצורכי תכנון משמרות, נוכחות ואיוש תפעולי בארגון.
+          </p>
+
           <div className="flex justify-end space-x-2 pt-4">
             <button
               type="button"
@@ -173,7 +218,7 @@ function EmployeeModal({ isOpen, onClose, onSave, employee = null }) {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+              className="px-4 py-2 bg-blue-700 text-white rounded hover:bg-blue-800"
             >
               Save Agent
             </button>
